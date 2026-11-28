@@ -192,6 +192,10 @@ add_executable(icon_cache_tests icon_cache_tests.cpp)
 target_link_libraries(icon_cache_tests PRIVATE atrium_core_lib)
 add_test(NAME icon_cache COMMAND icon_cache_tests)
 
+add_executable(icon_pack_tests icon_pack.cpp)
+target_link_libraries(icon_pack_tests PRIVATE atrium_core_lib)
+add_test(NAME icon_pack COMMAND icon_pack_tests)
+
 add_executable(search_query_tests search_query_tests.cpp)
 target_link_libraries(search_query_tests PRIVATE atrium_core_lib)
 add_test(NAME search_query COMMAND search_query_tests)
