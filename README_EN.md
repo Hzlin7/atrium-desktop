@@ -87,6 +87,10 @@ A Launchpad entry sits next to the start button. As on macOS, it lists every app
 - Hold and drag an app to rearrange; a right-click shows the same menu as on the bar.
 - Show it as a window or across the whole screen, in the bar's glass or a darker tint.
 
+### Icon packs
+
+Bring your own icons: import a `.zip` icon pack or a folder of pictures named after your apps, and the app icons on the taskbar, in the start menu and in Launchpad change together; the taskbar's own entries (start, Launchpad, tray, notifications, file stacks) can come from the pack too. The "App icons" page in Settings previews, switches and removes packs, and returns to Windows' icons at any time. A pack may describe each app and entry in its `pack.json`, or name its pictures after the apps and need no manifest at all; see [docs/ICON-PACKS.md](docs/ICON-PACKS.md).
+
 ### File Stacks
 
 <p align="center">
