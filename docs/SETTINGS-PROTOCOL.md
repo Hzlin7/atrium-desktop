@@ -57,6 +57,7 @@
 | `showLaunchpad` | bool | | true | 开始徽标旁的启动台入口 |
 | `launchpadMaterial` | string | `bar` / `tint` | `bar` | 启动台的材质：跟随任务栏的玻璃，或玻璃上加一层黑色蒙版（原色） |
 | `launchpadLayout` | string | `window` / `fullscreen` | `window` | 启动台的样子：屏幕中间的一个窗口；或像 macOS 那样铺满整个屏幕（跟随任务栏时是一层模糊桌面的玻璃，原色时再加黑色蒙版），图标更大 |
+| `iconPack` | string | 图标包 id（`Icons` 下的文件夹名），或空字符串 | `""` | 启用的图标包：包内的图片替换 Dock 上的应用图标、（随后的）开始菜单与启动台图标，以及 Dock 自己的几个入口。空值使用 Windows 图标。只接受普通文件夹名（不含 `\ / :`、不以 `.` 开头、最长 64 个字符）；目录位于 `%LOCALAPPDATA%\Atrium\Icons`，格式见 [ICON-PACKS.md](ICON-PACKS.md)。切换后 Core 重新加载并刷新三处图标，无需重启 |
 | `showNowPlaying` | bool | | true | 任务栏正在播放媒体入口（仅在存在媒体会话时出现） |
 | `nowPlayingShowPaused` | bool | | true | 媒体会话暂停时是否在任务栏保留正在播放入口 |
 | `nowPlayingMotion` | string | `off` / `subtle` / `normal` / `vivid` | `normal` | 正在播放入口五根竖杠的波形动效幅度 |

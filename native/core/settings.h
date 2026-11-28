@@ -66,6 +66,9 @@ struct Settings {
     bool showLaunchpad = true;       // the Launchpad entry next to the start logo
     std::wstring launchpadMaterial = L"bar"; // bar: the bar's glass | tint: the glass under a black veil
     std::wstring launchpadLayout = L"window"; // window: a window in the middle | fullscreen: the whole screen, as macOS
+    // The active icon pack: a folder under <data>\Icons whose pictures replace app icons on the Dock,
+    // in the start menu and in Launchpad (docs/ICON-PACKS.md). Empty: Windows' own icons.
+    std::wstring iconPack;
     bool showNowPlaying = true;      // the now-playing entry (visible while a player has a media session)
     bool nowPlayingShowPaused = true;
     std::wstring nowPlayingMotion = L"normal"; // off | subtle | normal | vivid

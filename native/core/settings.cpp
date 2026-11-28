@@ -175,6 +175,7 @@ void ReadExtrasSettingsJson(const json::JsonObject& o, Settings& s)
     flag(L"showLaunchpad", s.showLaunchpad);
     str(L"launchpadMaterial", s.launchpadMaterial);
     str(L"launchpadLayout", s.launchpadLayout);
+    str(L"iconPack", s.iconPack);
     flag(L"showNowPlaying", s.showNowPlaying);
     flag(L"nowPlayingShowPaused", s.nowPlayingShowPaused);
     str(L"nowPlayingMotion", s.nowPlayingMotion);
@@ -328,6 +329,7 @@ void WriteExtrasJson(const json::JsonObject& o, const Settings& s)
     flag(L"showLaunchpad", s.showLaunchpad);
     str(L"launchpadMaterial", s.launchpadMaterial);
     str(L"launchpadLayout", s.launchpadLayout);
+    str(L"iconPack", s.iconPack);
     flag(L"showNowPlaying", s.showNowPlaying);
     flag(L"nowPlayingShowPaused", s.nowPlayingShowPaused);
     str(L"nowPlayingMotion", s.nowPlayingMotion);
@@ -488,6 +490,17 @@ void Settings::Clamp()
         launchpadMaterial = L"bar";
     if (launchpadLayout != L"fullscreen")
         launchpadLayout = L"window";
+    // iconPack names a folder under Icons: trimmed, and never a path of its own.
+    const size_t packFirst = iconPack.find_first_not_of(L" \t\r\n\v\f");
+    if (packFirst == std::wstring::npos) {
+        iconPack.clear();
+    } else {
+        const size_t packLast = iconPack.find_last_not_of(L" \t\r\n\v\f");
+        iconPack = iconPack.substr(packFirst, packLast - packFirst + 1);
+        if (iconPack.size() > 64 || iconPack == L"." || iconPack == L".." ||
+            std::any_of(iconPack.begin(), iconPack.end(), [](wchar_t ch) { return ch < 0x20 || ch == L'\\' || ch == L'/' || ch == L':'; }))
+            iconPack.clear();
+    }
     if (nowPlayingRhythm != L"loop")
         nowPlayingRhythm = L"live";
     if (nowPlayingAppMode != L"allow" && nowPlayingAppMode != L"block")

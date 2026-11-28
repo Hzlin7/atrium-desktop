@@ -239,6 +239,17 @@ void CheckExtrasSettings()
                 parsed.nowPlayingMotion == L"normal" && parsed.nowPlayingAppMode == L"all" && parsed.nowPlayingApps.empty() && !parsed.showFolderStacks &&
                 parsed.folderStackLayout == L"fan" && parsed.folderStackMax == 8 && parsed.folderStacks.empty() && parsed.folderStackFiles.empty(),
             "old settings receive extras defaults");
+    Require(defaults.iconPack.empty() && Settings::FromJson(LR"({})", Settings{}, parsed) && parsed.iconPack.empty(),
+            "no icon pack is active by default and for old settings");
+    Settings pack;
+    pack.iconPack = L"My Pack";
+    Require(Settings::FromJson(pack.ToJson(), Settings{}, parsed) && parsed.iconPack == L"My Pack", "an icon pack survives saving");
+    Require(Settings::FromJson(LR"({"iconPack":"  MyPack  "})", Settings{}, parsed) && parsed.iconPack == L"MyPack", "an icon pack id is trimmed");
+    Require(Settings::FromJson(LR"({"iconPack":"../evil"})", Settings{}, parsed) && parsed.iconPack.empty(), "an icon pack id cannot leave Icons");
+    Require(Settings::FromJson(LR"({"iconPack":"a\\b"})", Settings{}, parsed) && parsed.iconPack.empty(), "an icon pack id is one folder name");
+    Require(Settings::FromJson(LR"({"iconPack":".."})", Settings{}, parsed) && parsed.iconPack.empty(), "an icon pack id is never a parent folder");
+    Require(Settings::FromJson(LR"({"iconPack":false})", pack, parsed) && parsed.iconPack == pack.iconPack,
+            "a malformed icon pack retains the current value");
 
     Settings custom;
     custom.showLaunchpad = false;

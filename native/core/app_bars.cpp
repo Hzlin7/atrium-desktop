@@ -14,6 +14,7 @@
 #include "shell/displays.h"
 #include "shell/feishu_source.h"
 #include "shell/games.h"
+#include "shell/icon_pack.h"
 #include "shell/ime_status.h"
 #include "shell/messengers.h"
 #include "shell/notification_listener.h"
@@ -160,6 +161,7 @@ void ApplySettings(const Settings& s)
         g_app.widgets->ReloadLanguage();
     ApplyImeSettings(s);
     const bool badgesChanged = g_app.displaySettings.barBadges != s.barBadges;
+    const bool iconPackChanged = g_app.displaySettings.iconPack != s.iconPack;
     g_app.desktopDisplay = s.desktopDisplay;
     g_app.displaySettings = s;
     Theme::SetGlass(s.tint, s.transparency);
@@ -173,6 +175,20 @@ void ApplySettings(const Settings& s)
     ApplyNotificationSources(s, badgesChanged);
     g_app.tasks->SetPins(s.pins.value_or(std::vector<PinnedApp>{}));
     g_app.tasks->SetShowRunning(s.showRunning);
+    if (iconPackChanged && g_app.tasks) {
+        std::shared_ptr<IconPack> pack;
+        if (!s.iconPack.empty()) {
+            std::wstring error;
+            pack = IconPack::Load(IconPackRoot(DataDirectory()), s.iconPack, &error);
+            if (pack)
+                Log(L"icons: pack %s, %zu app icons", pack->Name().c_str(), pack->IconCount());
+            else
+                Log(L"icons: %s (pack %s)", error.c_str(), s.iconPack.c_str());
+        }
+        g_app.iconPack = std::move(pack);
+        g_app.tasks->SetIconPack(g_app.iconPack);
+        g_app.tasks->ReloadIcons();
+    }
     ApplyDesktopAndSystemSettings(s);
     SyncDisplayBars(s);
     if (g_app.barOn != s.bar) {
