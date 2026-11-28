@@ -233,8 +233,8 @@ public:
             e.sig = sig;
             e.displayName = displayName;
             e.lastSource = source;
-            jobs_.push_back(Job{false, key, px, sig, source.aumid, source.pinPath, source.exePath, source.relaunchIcon, source.relaunchName, source.webApp, source.hwnds,
-                                displayName});
+            jobs_.push_back(Job{false, key, px, sig, source.aumid, source.pinPath, source.exePath, source.relaunchIcon, source.relaunchName,
+                                source.webApp, source.hwnds, displayName});
             cv_.notify_one();
         }
         return e.have ? e.image : IconImage{};

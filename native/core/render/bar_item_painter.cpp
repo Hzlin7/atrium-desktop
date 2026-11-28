@@ -5,7 +5,6 @@
 #include "round_stroke.h"
 #include "ui_font.h"
 #include "wifi_glyph.h"
-#include "../bar_entries.h"
 #include "../motion.h"
 
 #include <algorithm>
@@ -291,7 +290,7 @@ void BarPainter::DrawItem(ID2D1DeviceContext2* d2d, const BarScene& scene, const
         d2d->DrawBitmap(bmp, iconArea, m.appear, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC);
     };
     ID2D1Bitmap1* picture = it.image ? BitmapFor(d2d, it) : nullptr;
-    if (IsIconPackEntry(it.key) && picture) {
+    if (it.builtinPicture && picture) {
         drawPicture(picture); // the icon pack's picture replaces the entry's own mark
     } else if (extras_.Draw(it.key, d2d, iconArea, brush, ink, m.appear, music_)) {
     } else if (!it.glyph.empty()) {

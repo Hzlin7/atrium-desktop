@@ -397,6 +397,7 @@ void Bar::BuildLayoutScene(const RelayoutTarget& target, const LayoutMetrics& m)
         it.image = std::move(picture);
         it.imageId = id;
         it.glyph.clear();
+        it.builtinPicture = true;
     };
     const int startLeft = m.insetX + m.pad;
     int cursor = m.insetX + m.barW - m.pad;

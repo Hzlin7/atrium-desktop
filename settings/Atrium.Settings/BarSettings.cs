@@ -5,18 +5,6 @@ using System.Text.Json.Nodes;
 
 namespace Atrium.Settings;
 
-// One pinned app of the bar. Either Path (.lnk / .exe) or Aumid identifies it.
-internal sealed record PinnedApp(string Name, string Path, string Args, string Aumid, bool? MultipleWindows = null)
-{
-    public bool AllowsMultipleWindows(string? resolvedPath = null)
-    {
-        if (MultipleWindows is bool multiple) return multiple;
-        string exe = System.IO.Path.GetFileNameWithoutExtension(resolvedPath ?? Path).ToLowerInvariant();
-        return exe is "explorer" or "chrome" or "msedge" or "firefox" or "brave" or "opera" or "vivaldi" or "chromium" ||
-               Aumid.Equals("Microsoft.Windows.Explorer", StringComparison.OrdinalIgnoreCase);
-    }
-}
-
 // Mirrors native/core/settings.h (same keys, ranges and presets). Lengths in DIP.
 internal sealed class BarSettings
 {
@@ -537,11 +525,8 @@ internal sealed class BarSettings
         s.ShowLaunchpad = Flag("showLaunchpad", f.ShowLaunchpad);
         s.LaunchpadMaterial = Str("launchpadMaterial", f.LaunchpadMaterial) == "tint" ? "tint" : "bar";
         s.LaunchpadLayout = Str("launchpadLayout", f.LaunchpadLayout) == "fullscreen" ? "fullscreen" : "window";
-        string iconPack = Str("iconPack", f.IconPack).Trim(' ', '\t', '\r', '\n', '\v', '\f');
-        s.IconPack = iconPack.Length is > 0 and <= 64 && iconPack is not "." and not ".." &&
-                     !iconPack.Any(ch => ch is < ' ' or '\\' or '/' or ':')
-            ? iconPack
-            : "";
+        s.IconPack = Str("iconPack", f.IconPack).Trim(' ', '\t', '\r', '\n', '\v', '\f') is { Length: > 0 and <= 64 } pack &&
+                     pack is not "." and not ".." && !pack.Any(ch => ch is < ' ' or '\\' or '/' or ':') ? pack : "";
         s.ShowNowPlaying = Flag("showNowPlaying", f.ShowNowPlaying);
         s.NowPlayingShowPaused = Flag("nowPlayingShowPaused", f.NowPlayingShowPaused);
         string motion = Str("nowPlayingMotion", f.NowPlayingMotion);

@@ -379,7 +379,10 @@ bool LoadPictureIcon(const std::wstring& path, int sizePx, IconImage& out)
         PROPVARIANT v;
         PropVariantInit(&v);
         if (SUCCEEDED(meta->GetMetadataByName(L"System.Photo.Orientation", &v)) && v.vt == VT_UI2)
-            turn = v.uiVal == 3 ? WICBitmapTransformRotate180 : v.uiVal == 6 ? WICBitmapTransformRotate90 : (v.uiVal == 8 ? WICBitmapTransformRotate270 : WICBitmapTransformRotate0);
+            turn = v.uiVal == 3   ? WICBitmapTransformRotate180
+                   : v.uiVal == 6 ? WICBitmapTransformRotate90
+                   : v.uiVal == 8 ? WICBitmapTransformRotate270
+                                  : WICBitmapTransformRotate0;
         PropVariantClear(&v);
     }
     if (turn != WICBitmapTransformRotate0) {

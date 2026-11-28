@@ -194,7 +194,7 @@ std::shared_ptr<IconPack> IconPack::LoadDirectory(const std::wstring& directory,
 std::shared_ptr<IconPack> IconPack::LoadFrom(const std::wstring& directory, std::wstring id, std::wstring* error)
 {
     std::wstring localError;
-    auto pack = std::shared_ptr<IconPack>(new IconPack());
+    auto pack = std::make_shared<IconPack>();
     pack->id_ = std::move(id);
     pack->root_ = directory;
     std::error_code ec;
@@ -456,7 +456,8 @@ IconImage IconPack::Image(const std::wstring& file, int px)
     if (bytes == 0 || bytes > kIconPackMaxImageBytes)
         return {};
     // The file time says the picture was replaced; the size alone already catches most edits.
-    const uint64_t stamp = ((uint64_t(attributes.ftLastWriteTime.dwHighDateTime) << 32) | attributes.ftLastWriteTime.dwLowDateTime) ^ (bytes * 0x9E3779B97F4A7C15ull);
+    const uint64_t written = (uint64_t(attributes.ftLastWriteTime.dwHighDateTime) << 32) | attributes.ftLastWriteTime.dwLowDateTime;
+    const uint64_t stamp = written ^ (bytes * 0x9E3779B97F4A7C15ull);
     const CacheKey key{file, px};
     {
         std::lock_guard lock(cacheMutex_);

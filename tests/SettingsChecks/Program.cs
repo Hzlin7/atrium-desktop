@@ -542,6 +542,69 @@ foreach (Match m in sliderMatches)
 Console.WriteLine($"Settings contract passed: {schemaKeySet.Count} keys (4-way), " +
     $"{cases.Count} C++<->C# differential cases, {sliderMatches.Count} sliders aligned.");
 
+// Icon packs: importing a folder or a zip, unsafe paths, unique ids, listing and removing.
+string packCheckRoot = Path.Combine(Path.GetTempPath(), "atrium-icon-pack-checks-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(packCheckRoot);
+try
+{
+    string source = Path.Combine(packCheckRoot, "source");
+    Directory.CreateDirectory(Path.Combine(source, "dock"));
+    File.WriteAllBytes(Path.Combine(source, "chrome.png"), [1, 2, 3, 4]);
+    File.WriteAllBytes(Path.Combine(source, "dock", "start.png"), [1, 2, 3, 4]);
+    File.WriteAllText(Path.Combine(source, "pack.json"),
+        """{"schema":1,"name":"Test Pack","icons":[{"file":"chrome.png","apps":["chrome.exe"]}]}""");
+    string installRoot = Path.Combine(packCheckRoot, "Icons");
+
+    var imported = IconPackInstaller.ImportFolder(source, installRoot);
+    Require(imported.Ok && imported.PackId is { Length: > 0 }, "An icon pack folder must import.");
+    string importedId = imported.PackId!;
+    Require(Directory.Exists(Path.Combine(installRoot, importedId)), "The imported pack must be stored under Icons.");
+
+    var listedPacks = IconPackCatalog.List(installRoot);
+    Require(listedPacks.Count == 1 && listedPacks[0].Name == "Test Pack" && listedPacks[0].IconCount == 1 && listedPacks[0].SlotCount == 1,
+        "The imported pack must list with its name, its app icon and its taskbar entry.");
+
+    var repeated = IconPackInstaller.ImportFolder(source, installRoot);
+    Require(repeated.Ok && repeated.PackId != importedId && IconPackCatalog.List(installRoot).Count == 2,
+        "Importing the same pack again must get a unique id.");
+    Require(IconPackInstaller.Remove(importedId, installRoot) && !Directory.Exists(Path.Combine(installRoot, importedId)),
+        "An installed pack must be removable.");
+    Require(!IconPackInstaller.Remove("..", installRoot), "A pack id must never reach outside Icons.");
+
+    string zipPath = Path.Combine(packCheckRoot, "MyPack.zip");
+    using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+    {
+        var manifest = zip.CreateEntry("Inner/pack.json");
+        using (var writer = new StreamWriter(manifest.Open()))
+            writer.Write("""{"name":"Zipped","icons":[{"file":"a.png","apps":["a.exe"]}]}""");
+        var picture = zip.CreateEntry("Inner/a.png");
+        using var pictureStream = picture.Open();
+        pictureStream.Write([1, 2, 3, 4]);
+    }
+    var zipped = IconPackInstaller.ImportZip(zipPath, installRoot);
+    Require(zipped.Ok && IconPackCatalog.List(installRoot).Any(p => p.Name == "Zipped"),
+        "An icon pack zip must import, taking the one folder inside it.");
+
+    string evilZip = Path.Combine(packCheckRoot, "evil.zip");
+    using (var zip = ZipFile.Open(evilZip, ZipArchiveMode.Create))
+    {
+        var picture = zip.CreateEntry("../evil.png");
+        using var pictureStream = picture.Open();
+        pictureStream.Write([1, 2, 3, 4]);
+    }
+    var evil = IconPackInstaller.ImportZip(evilZip, installRoot);
+    Require(!evil.Ok && evil.Error == "The icon pack contains an unsafe path.", "A zip entry must not leave the pack folder.");
+
+    Require(!IconPackInstaller.ImportFolder(Path.Combine(packCheckRoot, "missing"), installRoot).Ok, "A missing folder must be refused.");
+    Require(IconPackInstaller.IsSafePackId("My Pack") && !IconPackInstaller.IsSafePackId("..") && !IconPackInstaller.IsSafePackId("a/b"),
+        "A pack id must be a plain folder name.");
+    Require(IconPackInstaller.SanitizeId("A/B:C") == "A-B-C", "A pack id must be sanitized from the pack's name.");
+}
+finally
+{
+    try { Directory.Delete(packCheckRoot, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+}
+
 static void ExpectThrows<TException>(Action action, string message) where TException : Exception
 {
     try { action(); }
