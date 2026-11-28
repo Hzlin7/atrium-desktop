@@ -10,6 +10,7 @@
 #include "log.h"
 #include "render/capture.h"
 #include "render/shutdown_wait.h"
+#include "shell/app_catalog.h"
 #include "shell/desktop_agent_client.h"
 #include "shell/displays.h"
 #include "shell/feishu_source.h"
@@ -187,6 +188,8 @@ void ApplySettings(const Settings& s)
         }
         g_app.iconPack = std::move(pack);
         g_app.tasks->SetIconPack(g_app.iconPack);
+        if (g_app.catalog)
+            g_app.catalog->SetIconPack(g_app.iconPack);
         g_app.tasks->ReloadIcons();
     }
     ApplyDesktopAndSystemSettings(s);

@@ -188,6 +188,17 @@ int main()
     Check(pageIds.size() == 11 && pageIds[0] == L"a" && pageIds[1] == L"sys0" && pageIds[9] == L"sys8" && pageIds[10] == L"b",
           "ExpandLaunchpadPageIds expands #system into its first 9 apps");
 
+    // 5. Clear (the active icon pack changed): every icon, failure, queued job and the in-flight one go.
+    AppIconCache cleared;
+    cleared.prefetchPx = 48;
+    cleared.InsertIcon({L"a", 48}, MakeSolidImage(8));
+    cleared.QueueIcon({L"b", 48}, IconJobTier::Visible, 0);
+    cleared.failed[{L"c", 48}] = {1, 0};
+    cleared.Clear();
+    Check(cleared.icons.empty() && cleared.failed.empty() && !cleared.HasWork() && !cleared.activeJob && cleared.cacheBytes == 0 &&
+              cleared.prefetchPx == 48,
+          "Clear drops every icon and job but keeps the prefetch size");
+
     CheckSquircleMask();
 
     return g_failures ? 1 : 0;

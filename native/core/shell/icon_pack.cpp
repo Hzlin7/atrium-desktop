@@ -411,7 +411,18 @@ std::wstring IconPack::FileFor(const IconPackIdentity& identity) const
         const auto found = byToken_.find(key);
         return found == byToken_.end() ? std::wstring{} : found->second;
     };
-    // AUMID, then its package family (before "!"), then the executable, the display name and the shortcut.
+    auto byPath = [&](const std::wstring& value) -> std::wstring {
+        if (value.empty())
+            return {};
+        if (std::wstring file = lookup(L"p:" + FoldIconPackPath(value)); !file.empty())
+            return file;
+        const std::wstring base = FoldIconPackPath(FileNameOf(value));
+        if (std::wstring file = lookup(L"f:" + base); !file.empty())
+            return file;
+        return lookup(L"s:" + FoldIconPackPath(StemOf(base)));
+    };
+    // AUMID (then its package family), the shortcut, the display name and, last, the executable: an
+    // explicit identity beats a picture named after the browser a web app happens to run in.
     if (const std::wstring aumid = FoldIconPackName(identity.aumid); !aumid.empty()) {
         if (std::wstring file = lookup(L"a:" + aumid); !file.empty())
             return file;
@@ -419,28 +430,12 @@ std::wstring IconPack::FileFor(const IconPackIdentity& identity) const
             if (std::wstring file = lookup(L"a:" + aumid.substr(0, bang)); !file.empty())
                 return file;
     }
-    if (!identity.exePath.empty()) {
-        if (std::wstring file = lookup(L"p:" + FoldIconPackPath(identity.exePath)); !file.empty())
-            return file;
-        const std::wstring base = FoldIconPackPath(FileNameOf(identity.exePath));
-        if (std::wstring file = lookup(L"f:" + base); !file.empty())
-            return file;
-        if (std::wstring file = lookup(L"s:" + FoldIconPackPath(StemOf(base))); !file.empty())
-            return file;
-    }
+    if (std::wstring file = byPath(identity.path); !file.empty())
+        return file;
     if (const std::wstring name = FoldIconPackName(identity.name); !name.empty())
         if (std::wstring file = lookup(L"n:" + name); !file.empty())
             return file;
-    if (!identity.path.empty()) {
-        if (std::wstring file = lookup(L"p:" + FoldIconPackPath(identity.path)); !file.empty())
-            return file;
-        const std::wstring base = FoldIconPackPath(FileNameOf(identity.path));
-        if (std::wstring file = lookup(L"f:" + base); !file.empty())
-            return file;
-        if (std::wstring file = lookup(L"s:" + FoldIconPackPath(StemOf(base))); !file.empty())
-            return file;
-    }
-    return {};
+    return byPath(identity.exePath);
 }
 
 std::wstring IconPack::FileForSlot(IconPackSlot slot) const

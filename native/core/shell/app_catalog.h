@@ -12,6 +12,7 @@
 
 #include <condition_variable>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -20,6 +21,7 @@
 namespace atrium {
 
 struct StartPinGroup;
+class IconPack;
 
 struct CatalogApp {
     std::wstring name;    // display name
@@ -61,6 +63,11 @@ public:
     // The All apps list's folders holding two apps or more (read with the apps).
     std::vector<CatalogFolder> StartFolders() const;
     IconImage Icon(const std::wstring& id, int px); // empty until loaded
+    // The active icon pack's pictures replace the apps' own (nullptr: Windows' own icons). The icon
+    // cache is dropped and the generation changes; every icon is read again on the next paint.
+    void SetIconPack(std::shared_ptr<IconPack> pack);
+    // Changes whenever the pack changes: the start menu and Launchpad drop their drawn bitmaps on it.
+    uint64_t IconGeneration() const;
     // The start pins' icons at `px` are read after every refresh, so the start
     // menu's first opening shows them at once (requests for icons on screen go first).
     void PrefetchStartIcons(int px);
@@ -115,11 +122,14 @@ private:
     bool loaded_ = false, refresh_ = false, forceLayout_ = false, stop_ = false;
     void QueuePrefetch(); // under mutex_
     void PruneIcons(bool sweepStale = false); // under mutex_
+    const CatalogApp* FindAppUnlocked(const std::wstring& id) const; // worker only
     void RefreshStartLayout(bool force); // worker only
     std::vector<CatalogApp> ResolveStartLayoutPins(const std::vector<CatalogApp>& apps, std::vector<CatalogFolder>& pinGroups) const;
     void RunRefresh(bool forceLayout);
     void RunIconJob(const IconKey& job);
     AppIconCache cache_;
+    std::shared_ptr<IconPack> iconPack_;
+    uint64_t iconGeneration_ = 0;
     std::thread thread_;
 };
 

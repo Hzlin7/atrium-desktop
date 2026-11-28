@@ -181,6 +181,7 @@ private:
     std::vector<std::wstring> pageIconIds_;
     std::vector<Hit> hits_;
     std::vector<std::pair<std::wstring, int>> visibleIcons_, askedIcons_;
+    uint64_t iconGeneration_ = 0; // the pack generation the drawn icons belong to
     std::map<int, motion::Follow> hoverAnim_;
     int lifted_ = -1; // index inside liftedFromFolder_ ? *FolderApps(dragFolderId_) : tiles_
     bool liftedFromFolder_ = false, dragInFolder_ = false;

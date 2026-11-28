@@ -2,6 +2,7 @@
 
 #include "log.h"
 #include "shell/app_catalog_rules.h"
+#include "shell/icon_pack.h"
 #include "shell/shell_icon.h"
 #include "shell/shell_launch.h"
 #include "shell/start_layout.h"
@@ -257,6 +258,35 @@ IconImage AppCatalog::Icon(const std::wstring& id, int px)
     return {};
 }
 
+void AppCatalog::SetIconPack(std::shared_ptr<IconPack> pack)
+{
+    {
+        std::lock_guard g(mutex_);
+        if (pack == iconPack_)
+            return;
+        iconPack_ = std::move(pack);
+        ++iconGeneration_; // the drawn bitmaps in the start menu and Launchpad are stale now
+        cache_.Clear();
+        QueuePrefetch();
+    }
+    cv_.notify_all();
+    PostMessageW(notify_, msg_, 1, 0);
+}
+
+uint64_t AppCatalog::IconGeneration() const
+{
+    std::lock_guard g(mutex_);
+    return iconGeneration_;
+}
+
+const CatalogApp* AppCatalog::FindAppUnlocked(const std::wstring& id) const
+{
+    for (const CatalogApp& app : apps_)
+        if (app.id == id)
+            return &app;
+    return nullptr;
+}
+
 void AppCatalog::SetAheadIcons(const std::vector<std::wstring>& ids, int px)
 {
     px = std::clamp(px, 8, 512);
@@ -356,10 +386,40 @@ void AppCatalog::RunRefresh(bool forceLayout)
 
 void AppCatalog::RunIconJob(const IconKey& job)
 {
-    IconImage img;
-    LoadShellImage(ShellTarget(job.first), job.second, img);
+    std::shared_ptr<IconPack> pack;
     {
         std::lock_guard g(mutex_);
+        if (cache_.activeJob != std::optional<IconKey>(job)) {
+            PostMessageW(notify_, msg_, 1, 0); // the pack changed while this icon waited
+            return;
+        }
+        pack = iconPack_;
+    }
+    IconImage img;
+    if (pack) {
+        // The pack's picture for this app first; its own icon when the pack does not name it.
+        IconPackIdentity identity;
+        if (const CatalogApp* app = FindAppUnlocked(job.first)) {
+            identity.aumid = app->aumid;
+            identity.exePath = app->target;
+            identity.path = IsPath(app->id) ? app->id : std::wstring{};
+            identity.name = app->name;
+        } else if (IsPath(job.first)) {
+            identity.path = job.first;
+        } else {
+            identity.aumid = job.first;
+        }
+        if (const std::wstring file = pack->FileFor(identity); !file.empty())
+            img = pack->Image(file, job.second);
+    }
+    if (img.Empty())
+        LoadShellImage(ShellTarget(job.first), job.second, img);
+    {
+        std::lock_guard g(mutex_);
+        if (cache_.activeJob != std::optional<IconKey>(job)) {
+            PostMessageW(notify_, msg_, 1, 0); // read with the old pack: dropped
+            return;
+        }
         cache_.activeJob.reset();
         if (!img.Empty()) {
             cache_.InsertIcon(job, std::move(img));

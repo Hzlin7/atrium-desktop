@@ -239,6 +239,10 @@ void StartMenu::SetStatus(const SystemStatus& status)
 
 void StartMenu::Refresh(bool listChanged)
 {
+    if (const uint64_t generation = catalog_.IconGeneration(); generation != iconGeneration_) {
+        iconGeneration_ = generation;
+        surface_.ForgetImages(); // the pack changed: the bitmaps drawn before are stale
+    }
     if (!surface_.Visible())
         return;
     // Icons arrive one by one and the apps' windows change all the time: the

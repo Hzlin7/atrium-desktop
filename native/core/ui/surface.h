@@ -205,6 +205,8 @@ public:
     POINT ContentToScreen(POINT content) const { return POINT{content.x + rect_.left, content.y + rect_.top}; }
     // Drops an image Canvas::Image cached under `key` (it is replaced by another).
     void ForgetImage(const std::wstring& key) { bitmaps_.erase(key); }
+    // Drops every image Canvas::Image cached (the active icon pack changed).
+    void ForgetImages() { bitmaps_.clear(); }
 
 private:
     friend class Canvas;
