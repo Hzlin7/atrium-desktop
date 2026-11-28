@@ -128,6 +128,9 @@ public:
     static constexpr double kInsetDip = 14;
 
     std::function<IconImage(const std::wstring& key, int px)> iconProvider;
+    // The active icon pack's picture for the bar's own entries (their key, the icon size); empty
+    // keeps the entry's own mark. Read on the UI thread while a layout is built.
+    std::function<IconImage(const std::wstring& key, int px)> builtinIconProvider;
     std::function<void(const std::wstring& key)> onActivate;  // left click on an app
     std::function<void(const std::wstring& key)> onLaunch;    // middle click on an app
     std::function<void(const std::wstring& key, POINT)> onItemMenu; // right click on an app
@@ -313,6 +316,7 @@ private:
     bool coverPending_ = false; // a look at what covers the monitor is due (kCoverTimer)
     ULONGLONG expectCoverUntil_ = 0; // ExpectCover
     std::map<std::wstring, CachedIcon> icons_;
+    std::map<std::wstring, CachedIcon> builtinIcons_; // the icon pack's pictures for the bar's own entries
     uint64_t nextIconId_ = 1;
     BarScene scene_;
     std::vector<Hit> hits_;

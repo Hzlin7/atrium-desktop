@@ -5,6 +5,7 @@
 #include "round_stroke.h"
 #include "ui_font.h"
 #include "wifi_glyph.h"
+#include "../bar_entries.h"
 #include "../motion.h"
 
 #include <algorithm>
@@ -275,13 +276,7 @@ void BarPainter::DrawItem(ID2D1DeviceContext2* d2d, const BarScene& scene, const
         d2d->SetTransform(D2D1::Matrix3x2F::Identity());
         return;
     }
-    if (extras_.Draw(it.key, d2d, iconArea, brush, ink, m.appear, music_)) {
-    } else if (!it.glyph.empty()) {
-        if (IDWriteTextFormat* f = Format(size * 0.62f, DWRITE_FONT_WEIGHT_NORMAL, IconFontFamily())) {
-            brush->SetColor(ink);
-            d2d->DrawText(it.glyph.c_str(), UINT32(it.glyph.size()), f, iconArea, brush);
-        }
-    } else if (ID2D1Bitmap1* bmp = BitmapFor(d2d, it)) {
+    auto drawPicture = [&](ID2D1Bitmap1* bmp) {
         usedBitmaps_.push_back(it.imageId);
         shadow_->SetInput(0, bmp);
         shadow_->SetValue(D2D1_SHADOW_PROP_BLUR_STANDARD_DEVIATION, (1.6f + 1.6f * lift + 1.2f * m.hop) * s);
@@ -294,6 +289,18 @@ void BarPainter::DrawItem(ID2D1DeviceContext2* d2d, const BarScene& scene, const
         d2d->DrawImage(shadow_.get(), D2D1_INTERPOLATION_MODE_LINEAR);
         d2d->SetTransform(t);
         d2d->DrawBitmap(bmp, iconArea, m.appear, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC);
+    };
+    ID2D1Bitmap1* picture = it.image ? BitmapFor(d2d, it) : nullptr;
+    if (IsIconPackEntry(it.key) && picture) {
+        drawPicture(picture); // the icon pack's picture replaces the entry's own mark
+    } else if (extras_.Draw(it.key, d2d, iconArea, brush, ink, m.appear, music_)) {
+    } else if (!it.glyph.empty()) {
+        if (IDWriteTextFormat* f = Format(size * 0.62f, DWRITE_FONT_WEIGHT_NORMAL, IconFontFamily())) {
+            brush->SetColor(ink);
+            d2d->DrawText(it.glyph.c_str(), UINT32(it.glyph.size()), f, iconArea, brush);
+        }
+    } else if (picture) {
+        drawPicture(picture);
     } else {
         D2D1_COLOR_F c = wash;
         c.a *= 1.4f * m.appear;

@@ -2,6 +2,7 @@
 
 #include "bar.h"
 #include "bar_edge.h"
+#include "bar_entries.h"
 #include "desktop_helpers.h"
 #include "extras_host.h"
 #include "guard_process.h"
@@ -233,6 +234,26 @@ void ConfigureBar(Bar& bar)
         g_app.notes->PanelsChanged();
     };
     bar.iconProvider = [](const std::wstring& key, int px) { return g_app.tasks->Icon(key, px); };
+    bar.builtinIconProvider = [](const std::wstring& key, int px) {
+        if (!g_app.iconPack)
+            return IconImage{};
+        std::wstring name;
+        if (key == kStartKey)
+            name = L"start";
+        else if (key == kLaunchpadKey)
+            name = L"launchpad";
+        else if (key == kTrayKey)
+            name = L"tray";
+        else if (key == kNotifyKey)
+            name = L"notifications";
+        else if (key == kStacksKey)
+            name = L"stacks";
+        IconPackSlot slot;
+        if (name.empty() || !ParseIconPackSlot(name, slot))
+            return IconImage{};
+        const std::wstring file = g_app.iconPack->FileForSlot(slot);
+        return file.empty() ? IconImage{} : g_app.iconPack->Image(file, px);
+    };
     bar.onActivate = [&bar](const std::wstring& key) { g_app.tasks->Activate(key, bar.TaskMonitor()); };
     bar.onLaunch = [](const std::wstring& key) { g_app.tasks->Launch(key); };
     bar.onItemMenu = ShowItemMenu;

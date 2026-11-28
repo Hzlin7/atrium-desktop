@@ -1,5 +1,6 @@
 // Verifies IconImage shared pixel buffers, AppIconCache FIFO priority & budget eviction, and Launchpad #system expansion.
 #include "icon_image.h"
+#include "bar_entries.h"
 #include "shell/app_icon_cache.h"
 #include "shell/shell_icon.h"
 #include "ui/launchpad_page_ids.h"
@@ -198,6 +199,13 @@ int main()
     Check(cleared.icons.empty() && cleared.failed.empty() && !cleared.HasWork() && !cleared.activeJob && cleared.cacheBytes == 0 &&
               cleared.prefetchPx == 48,
           "Clear drops every icon and job but keeps the prefetch size");
+
+    // 6. The bar's own entries an icon pack may draw, and the live ones it may not.
+    Check(IsIconPackEntry(kStartKey) && IsIconPackEntry(kLaunchpadKey) && IsIconPackEntry(kTrayKey) && IsIconPackEntry(kNotifyKey) &&
+              IsIconPackEntry(kStacksKey),
+          "an icon pack replaces the logo, Launchpad, the tray, notifications and the folder stack");
+    Check(!IsIconPackEntry(kStatusKey) && !IsIconPackEntry(kImeKey) && !IsIconPackEntry(kMusicKey) && !IsIconPackEntry(kDesktopKey),
+          "the status ring, input method letter, now-playing bars and Show Desktop keep their own mark");
 
     CheckSquircleMask();
 
