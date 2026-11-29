@@ -1124,6 +1124,7 @@
   "The icon pack holds more than 400 app icons.": "Simge paketinde 400'den fazla uygulama simgesi var.",
   "The icon pack needs a newer Atrium.": "Bu simge paketi için daha yeni bir Atrium gerekir.",
   "pack.json is not valid.": "pack.json geçersiz.",
-  "That folder is not an icon pack.": "Bu klasör bir simge paketi değil."
+  "That folder is not an icon pack.": "Bu klasör bir simge paketi değil.",
+  "In use": "Kullanımda"
  }
 }

@@ -1,187 +1,289 @@
+using System.Numerics;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace Atrium.Settings;
 
-// The "App icons" page: the installed icon packs (docs/ICON-PACKS.md), importing one from a
-// .zip/.atriumicon file or a folder, removing it, and choosing whether Windows' own icons are used.
-// The page is built here, like the pages of the bar's newer entries; it has no live preview of its
-// own (the desktop changes as soon as a pack is picked).
+// The "App icons" page: the installed icon packs (docs/ICON-PACKS.md) as cards in a grid, each with a
+// few of its pictures, its name and whether it is in use. A click switches the pack; importing from a
+// .zip/.atriumicon file or a folder and removing the active pack stay next to the title. The page is
+// built here, like the pages of the bar's newer entries; it has no live preview of its own (the desktop
+// changes as soon as a card is picked).
 public sealed partial class MainWindow
 {
     private const int IconPackPage = 18;
+    private const int IconPackMaxColumns = 4;
+    private const double IconPackCardMinWidth = 236, IconPackCardGap = 12;
     private const string IconPackNote =
         "A pack of pictures replaces the icons of apps on the taskbar, in the start menu and in Launchpad, " +
         "and the taskbar's own entries: start, Launchpad, tray, notifications and file stacks.";
 
     private StackPanel? _iconPacksMain;
-    private StackPanel? _iconPackRows;
-    private StackPanel? _iconPackPreview;
-    private TextBlock? _iconPackSummary;
+    private Grid? _iconPackGrid;
+    private TextBlock? _iconPackEmpty;
     private Button? _iconPackRemoveButton;
-    private Button? _iconPackResetButton;
+    private readonly List<Button> _iconPackCards = [];
+    private int _iconPackColumns;
 
     // ---- The page ----
 
     private StackPanel IconPacksPageContent()
     {
         var resources = Application.Current.Resources;
-        var header = new StackPanel
+        var title = new TextBlock
         {
-            Spacing = 6,
-            Margin = new Thickness(4, 0, 4, 14),
-            Children =
-            {
-                new TextBlock { Text = Loc.T("Icon pack"), Style = (Style)resources["TitleStyle"] },
-                new TextBlock
-                {
-                    Text = Loc.T(IconPackNote),
-                    Style = (Style)resources["RowNoteStyle"],
-                    TextWrapping = TextWrapping.Wrap,
-                    MaxWidth = 760,
-                },
-            },
+            Text = Loc.T("Icon pack"),
+            Style = (Style)resources["TitleStyle"],
+            VerticalAlignment = VerticalAlignment.Center,
         };
-
-        _iconPackRows = new StackPanel { Padding = new Thickness(0, 4, 0, 4) };
-        var group = new Border { Style = (Style)resources["GroupStyle"], Child = _iconPackRows };
-
-        var buttons = new StackPanel
+        var tools = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 8,
-            Margin = new Thickness(0, 12, 0, 0),
-            HorizontalAlignment = HorizontalAlignment.Left,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
         };
         var importFile = new Button { Content = Loc.T("Import file…"), Style = (Style)resources["PrimaryButtonStyle"] };
         importFile.Click += async (_, _) => await ImportIconPackAsync(file: true);
         var importFolder = new Button { Content = Loc.T("Import folder…") };
         importFolder.Click += async (_, _) => await ImportIconPackAsync(file: false);
-        _iconPackRemoveButton = new Button { Content = Loc.T("Remove") };
+        _iconPackRemoveButton = new Button { Content = Loc.T("Remove"), IsEnabled = false };
         _iconPackRemoveButton.Click += async (_, _) => await RemoveIconPackAsync();
-        _iconPackResetButton = new Button { Content = Loc.T("Use Windows icons") };
-        _iconPackResetButton.Click += (_, _) => SelectIconPack("");
-        buttons.Children.Add(importFile);
-        buttons.Children.Add(importFolder);
-        buttons.Children.Add(_iconPackRemoveButton);
-        buttons.Children.Add(_iconPackResetButton);
+        tools.Children.Add(importFile);
+        tools.Children.Add(importFolder);
+        tools.Children.Add(_iconPackRemoveButton);
 
-        _iconPackPreview = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(4, 16, 4, 0) };
-        _iconPackSummary = new TextBlock
+        var titleRow = new Grid { Margin = new Thickness(4, 0, 4, 10) };
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        titleRow.Children.Add(title);
+        Grid.SetColumn(tools, 1);
+        titleRow.Children.Add(tools);
+
+        var note = new TextBlock
         {
-            Style = (Style)resources["FootnoteStyle"],
-            Margin = new Thickness(4, 10, 4, 0),
+            Text = Loc.T(IconPackNote),
+            Style = (Style)resources["RowNoteStyle"],
             TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 760,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            TextAlignment = TextAlignment.Left,
+            Margin = new Thickness(4, 0, 4, 16),
+        };
+
+        _iconPackGrid = new Grid { ColumnSpacing = IconPackCardGap, RowSpacing = IconPackCardGap };
+        _iconPackEmpty = new TextBlock
+        {
+            Text = Loc.T("No icon packs installed yet. Import a .zip icon pack, or a folder of pictures named after your apps."),
+            Style = (Style)resources["RowNoteStyle"],
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(4, 14, 4, 0),
+            Visibility = Visibility.Collapsed,
         };
 
         _iconPacksMain = new StackPanel
         {
             Visibility = Visibility.Collapsed,
-            Children = { header, group, buttons, _iconPackPreview, _iconPackSummary },
+            Children = { titleRow, note, _iconPackGrid, _iconPackEmpty },
         };
+        _iconPacksMain.SizeChanged += (_, _) => RelayoutIconPackCards(force: false);
         CenterStack.Children.Add(_iconPacksMain);
         // Under the taskbar's own pages: the packs change what the taskbar, the start menu and Launchpad draw.
         AddNavItem(IconPackPage, "\uE8B9", "App icons", "2");
         return _iconPacksMain;
     }
 
-    // ---- The list and the chosen pack ----
+    // ---- The cards ----
 
     private void RefreshIconPacks()
     {
-        if (_iconPackRows is null || _iconPackSummary is null || _iconPackPreview is null) return;
+        if (_iconPackGrid is null) return;
         var packs = IconPackCatalog.List();
-        _iconPackRows.Children.Clear();
-        _iconPackRows.Children.Add(IconPackRow("", Loc.T("Windows icons"), Loc.T("The icons Windows gives every app."), CurrentSettings.IconPack.Length == 0));
+        _iconPackCards.Clear();
+        _iconPackCards.Add(IconPackCard("", Loc.T("Windows icons"), Loc.T("The icons Windows gives every app."), CurrentSettings.IconPack.Length == 0, []));
         foreach (var pack in packs)
-        {
-            int pictures = pack.IconCount + pack.SlotCount;
-            string meta = pictures == 1 ? Loc.T("1 picture") : Loc.F("{0} pictures", pictures);
-            if (pack.Version.Length > 0) meta += " · " + Loc.F("Version {0}", pack.Version);
-            if (pack.Author.Length > 0) meta += " · " + pack.Author;
-            _iconPackRows.Children.Add(IconPackRow(pack.Id, pack.Name, meta, CurrentSettings.IconPack == pack.Id));
-        }
-        if (packs.Count == 0)
-        {
-            _iconPackRows.Children.Add(new TextBlock
-            {
-                Text = Loc.T("No icon packs installed yet. Import a .zip icon pack, or a folder of pictures named after your apps."),
-                Style = (Style)Application.Current.Resources["RowNoteStyle"],
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(14, 8, 14, 12),
-            });
-        }
-        bool installed = packs.Any(p => p.Id == CurrentSettings.IconPack);
-        if (_iconPackRemoveButton is { } remove) remove.IsEnabled = installed;
-        if (_iconPackResetButton is { } reset) reset.IsEnabled = CurrentSettings.IconPack.Length > 0;
-        RefreshIconPackPreview(packs);
+            _iconPackCards.Add(IconPackCard(pack.Id, pack.Name, PackMeta(pack), CurrentSettings.IconPack == pack.Id, pack.PreviewFiles));
+        RelayoutIconPackCards(force: true);
+        if (_iconPackEmpty is { } empty) empty.Visibility = packs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (_iconPackRemoveButton is { } remove) remove.IsEnabled = packs.Any(p => p.Id == CurrentSettings.IconPack);
     }
 
-    private Button IconPackRow(string id, string title, string meta, bool active)
+    // The cards in rows that follow the page's width: as many as fit, between one and four.
+    private void RelayoutIconPackCards(bool force)
+    {
+        if (_iconPackGrid is null || _iconPacksMain is null) return;
+        if (!force && _iconPacksMain.Visibility != Visibility.Visible) return;
+        int columns = IconPackColumnCount();
+        if (!force && columns == _iconPackColumns && _iconPackGrid.Children.Count == _iconPackCards.Count) return;
+        _iconPackColumns = columns;
+        _iconPackGrid.Children.Clear();
+        _iconPackGrid.ColumnDefinitions.Clear();
+        _iconPackGrid.RowDefinitions.Clear();
+        for (int column = 0; column < columns; column++)
+            _iconPackGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        int rows = (_iconPackCards.Count + columns - 1) / columns;
+        for (int row = 0; row < rows; row++)
+            _iconPackGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        for (int i = 0; i < _iconPackCards.Count; i++)
+        {
+            var card = _iconPackCards[i];
+            Grid.SetColumn(card, i % columns);
+            Grid.SetRow(card, i / columns);
+            _iconPackGrid.Children.Add(card);
+        }
+    }
+
+    private int IconPackColumnCount()
+    {
+        double width = _iconPacksMain?.ActualWidth ?? 0;
+        if (width <= 0) width = CenterStack.ActualWidth;
+        if (width <= 0) width = 900;
+        int columns = (int)((width + IconPackCardGap) / (IconPackCardMinWidth + IconPackCardGap));
+        return Math.Clamp(columns, 1, IconPackMaxColumns);
+    }
+
+    private Button IconPackCard(string id, string title, string meta, bool active, IReadOnlyList<string> previews)
     {
         var resources = Application.Current.Resources;
-        var text = new StackPanel
+        var thumbnails = new StackPanel
         {
-            Spacing = 2,
-            Children =
-            {
-                new TextBlock { Text = title, Style = (Style)resources["RowTitleStyle"], TextTrimming = TextTrimming.CharacterEllipsis },
-                new TextBlock { Text = meta, Style = (Style)resources["RowNoteStyle"], TextWrapping = TextWrapping.Wrap },
-            },
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Height = 52,
+            VerticalAlignment = VerticalAlignment.Center,
         };
-        var grid = new Grid { Padding = new Thickness(14, 10, 14, 10), ColumnSpacing = 10 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(text);
-        var check = new FontIcon { Glyph = active ? "\uE73E" : "", FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(check, 1);
-        grid.Children.Add(check);
+        if (id.Length == 0) thumbnails.Children.Add(WindowsMark());
+        foreach (string file in previews.Take(4)) thumbnails.Children.Add(IconPackThumbnail(file));
 
-        var row = new Button
+        var name = new TextBlock
         {
-            Content = grid,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(0),
+            Text = title,
+            Style = (Style)resources["RowTitleStyle"],
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = TextWrapping.NoWrap,
+            VerticalAlignment = VerticalAlignment.Center,
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, title);
-        row.Click += (_, _) => SelectIconPack(id);
-        return row;
+        var nameRow = new Grid { ColumnSpacing = 8 };
+        nameRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        nameRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        nameRow.Children.Add(name);
+        if (active)
+        {
+            var state = new Border
+            {
+                Background = Tokens.Brush("AccentBrush"),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(8, 2, 8, 3),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            var words = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+            words.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 9, Foreground = Tokens.Brush("OnAccentBrush") });
+            words.Children.Add(new TextBlock { Text = Loc.T("In use"), FontSize = 11, Foreground = Tokens.Brush("OnAccentBrush") });
+            state.Child = words;
+            Grid.SetColumn(state, 1);
+            nameRow.Children.Add(state);
+        }
+        var metaLine = new TextBlock
+        {
+            Text = meta,
+            Style = (Style)resources["RowNoteStyle"],
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = TextWrapping.NoWrap,
+        };
+        var body = new StackPanel { Spacing = 8, Children = { thumbnails, nameRow, metaLine } };
+
+        var card = new Button
+        {
+            Content = body,
+            Padding = new Thickness(14, 12, 14, 12),
+            CornerRadius = new CornerRadius(18),
+            Background = Tokens.Brush("CardBrush"),
+            BorderBrush = Tokens.Brush(active ? "AccentBrush" : "CardStrokeBrush"),
+            BorderThickness = new Thickness(active ? 1.5 : 1),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+            TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(160) },
+        };
+        card.PointerEntered += (_, _) => card.Translation = new Vector3(0, -2, 0);
+        card.PointerExited += (_, _) => card.Translation = Vector3.Zero;
+        card.Click += (_, _) => SelectIconPack(id);
+        AutomationProperties.SetName(card, active ? title + ", " + Loc.T("In use") : title);
+        return card;
     }
 
-    private void RefreshIconPackPreview(IReadOnlyList<IconPackInfo> packs)
+    private static Border IconPackThumbnail(string? file)
     {
-        if (_iconPackPreview is null || _iconPackSummary is null) return;
-        _iconPackPreview.Children.Clear();
-        if (CurrentSettings.IconPack.Length == 0)
+        var tile = new Border
         {
-            _iconPackSummary.Text = Loc.T("Windows' own icons are in use.");
-            return;
-        }
-        var active = packs.FirstOrDefault(p => p.Id == CurrentSettings.IconPack);
-        if (active is null)
+            Width = 48,
+            Height = 48,
+            CornerRadius = new CornerRadius(12),
+            Background = Tokens.Brush("FillBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (file is null) return tile;
+        try
         {
-            _iconPackSummary.Text = Loc.T("The selected icon pack is missing.");
-            return;
-        }
-        string meta = active.IconCount == 1 ? Loc.T("1 app icon") : Loc.F("{0} app icons", active.IconCount);
-        if (active.SlotCount > 0) meta += " · " + Loc.F("{0} taskbar entries", active.SlotCount);
-        _iconPackSummary.Text = active.Name + " · " + meta;
-        foreach (string file in active.PreviewFiles)
-        {
-            try
+            tile.Child = new Image
             {
-                var picture = new BitmapImage { DecodePixelWidth = 88, UriSource = new Uri(file) };
-                _iconPackPreview.Children.Add(new Image { Width = 44, Height = 44, Source = picture });
-            }
-            catch (Exception ex) when (ex is UriFormatException or ArgumentException)
-            {
-                // an unreadable picture simply does not show; the pack still lists
-            }
+                Stretch = Stretch.Uniform,
+                Source = new BitmapImage { DecodePixelWidth = 96, UriSource = new Uri(file) },
+            };
         }
+        catch (Exception ex) when (ex is UriFormatException or ArgumentException)
+        {
+            // an unreadable picture keeps its empty tile; the pack still lists
+        }
+        return tile;
+    }
+
+    // The Windows card's picture: the four panes of the Windows logo.
+    private static Border WindowsMark()
+    {
+        var tile = new Border
+        {
+            Width = 48,
+            Height = 48,
+            CornerRadius = new CornerRadius(12),
+            Background = Tokens.Brush("FillBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var panes = new Grid
+        {
+            Width = 24,
+            Height = 24,
+            ColumnSpacing = 2,
+            RowSpacing = 2,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        panes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        panes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        panes.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        panes.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        for (int i = 0; i < 4; i++)
+        {
+            var pane = new Border { Background = Tokens.Brush("AccentBrush"), CornerRadius = new CornerRadius(2) };
+            Grid.SetColumn(pane, i % 2);
+            Grid.SetRow(pane, i / 2);
+            panes.Children.Add(pane);
+        }
+        tile.Child = panes;
+        return tile;
+    }
+
+    private static string PackMeta(IconPackInfo pack)
+    {
+        int pictures = pack.IconCount + pack.SlotCount;
+        string meta = pictures == 1 ? Loc.T("1 picture") : Loc.F("{0} pictures", pictures);
+        if (pack.Version.Length > 0) meta += " · " + Loc.F("Version {0}", pack.Version);
+        if (pack.Author.Length > 0) meta += " · " + pack.Author;
+        return meta;
     }
 
     private void SelectIconPack(string id)

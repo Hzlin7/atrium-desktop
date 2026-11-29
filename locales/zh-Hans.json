@@ -1124,6 +1124,7 @@
   "The icon pack holds more than 400 app icons.": "图标包里的应用图标超过 400 个。",
   "The icon pack needs a newer Atrium.": "这个图标包需要更新版本的 Atrium。",
   "pack.json is not valid.": "pack.json 无效。",
-  "That folder is not an icon pack.": "这个文件夹不是图标包。"
+  "That folder is not an icon pack.": "这个文件夹不是图标包。",
+  "In use": "已启用"
  }
 }

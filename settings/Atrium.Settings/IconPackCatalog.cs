@@ -12,7 +12,7 @@ internal static class IconPackCatalog
 {
     internal static readonly string[] DockSlots = ["start", "launchpad", "tray", "notifications", "stacks"];
     private static readonly string[] ImageExtensions = [".png", ".ico", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff"];
-    private const int PreviewCount = 8;
+    private const int PreviewCount = 4;
 
     internal static string DefaultRoot => Path.Combine(CoreClient.DataDirectory, "Icons");
 
@@ -69,24 +69,30 @@ internal static class IconPackCatalog
                 if (o["author"] is JsonValue a && a.TryGetValue(out string? manifestAuthor)) author = manifestAuthor.Trim();
             }
             var appFiles = new List<string>();
-            int slots = 0;
+            var slotFiles = new List<string>();
             foreach (string file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
             {
                 if (!IsImagePath(file)) continue;
                 string relative = Path.GetRelativePath(directory, file);
                 if (IsDockSlot(relative))
                 {
-                    slots++;
+                    slotFiles.Add(file);
                 }
                 else
                 {
                     appFiles.Add(file);
                 }
             }
-            if (appFiles.Count == 0 && slots == 0 && manifest is null) return null;
+            if (appFiles.Count == 0 && slotFiles.Count == 0 && manifest is null) return null;
             appFiles.Sort(StringComparer.CurrentCultureIgnoreCase);
+            slotFiles.Sort(StringComparer.CurrentCultureIgnoreCase);
+            // The card shows a few app pictures and, when the pack has one, a picture of a taskbar entry.
             var preview = appFiles.Take(PreviewCount).ToList();
-            return new IconPackInfo(id, name, version, author, appFiles.Count, slots, preview);
+            if (slotFiles.Count > 0 && preview.Count >= PreviewCount)
+                preview[^1] = slotFiles[0];
+            else
+                preview.AddRange(slotFiles.Take(PreviewCount - preview.Count));
+            return new IconPackInfo(id, name, version, author, appFiles.Count, slotFiles.Count, preview);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

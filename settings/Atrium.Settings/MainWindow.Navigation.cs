@@ -102,6 +102,7 @@ public sealed partial class MainWindow
         UpdateHero();
         UpdateCustomSwatch();
         if (_page == 3) ShowNotifyPreview(false);
+        if (fromLoad && _page == IconPackPage) RefreshIconPacks(); // the settings arrived after the page was built
         if (fromLoad && _page == 4) { ShowWidgetMap(); RefreshGallery(); }
         if (_page == 5)
         {

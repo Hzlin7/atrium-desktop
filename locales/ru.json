@@ -1124,6 +1124,7 @@
   "The icon pack holds more than 400 app icons.": "В наборе больше 400 значков приложений.",
   "The icon pack needs a newer Atrium.": "Для этого набора нужна более новая версия Atrium.",
   "pack.json is not valid.": "pack.json недействителен.",
-  "That folder is not an icon pack.": "Эта папка не является набором значков."
+  "That folder is not an icon pack.": "Эта папка не является набором значков.",
+  "In use": "Используется"
  }
 }
