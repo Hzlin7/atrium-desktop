@@ -89,7 +89,7 @@ public sealed partial class MainWindow
             Visibility = Visibility.Collapsed,
             Children = { titleRow, note, _iconPackGrid, _iconPackEmpty },
         };
-        _iconPacksMain.SizeChanged += (_, _) => RelayoutIconPackCards(force: false);
+        _iconPacksMain.SizeChanged += (_, _) => RelayoutIconPackCards(forceLayout: false);
         CenterStack.Children.Add(_iconPacksMain);
         // Under the taskbar's own pages: the packs change what the taskbar, the start menu and Launchpad draw.
         AddNavItem(IconPackPage, "\uE8B9", "App icons", "2");
@@ -106,18 +106,18 @@ public sealed partial class MainWindow
         _iconPackCards.Add(IconPackCard("", Loc.T("Windows icons"), Loc.T("The icons Windows gives every app."), CurrentSettings.IconPack.Length == 0, []));
         foreach (var pack in packs)
             _iconPackCards.Add(IconPackCard(pack.Id, pack.Name, PackMeta(pack), CurrentSettings.IconPack == pack.Id, pack.PreviewFiles));
-        RelayoutIconPackCards(force: true);
+        RelayoutIconPackCards(forceLayout: true);
         if (_iconPackEmpty is { } empty) empty.Visibility = packs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (_iconPackRemoveButton is { } remove) remove.IsEnabled = packs.Any(p => p.Id == CurrentSettings.IconPack);
     }
 
     // The cards in rows that follow the page's width: as many as fit, between one and four.
-    private void RelayoutIconPackCards(bool force)
+    private void RelayoutIconPackCards(bool forceLayout)
     {
         if (_iconPackGrid is null || _iconPacksMain is null) return;
-        if (!force && _iconPacksMain.Visibility != Visibility.Visible) return;
+        if (!forceLayout && _iconPacksMain.Visibility != Visibility.Visible) return;
         int columns = IconPackColumnCount();
-        if (!force && columns == _iconPackColumns && _iconPackGrid.Children.Count == _iconPackCards.Count) return;
+        if (!forceLayout && columns == _iconPackColumns && _iconPackGrid.Children.Count == _iconPackCards.Count) return;
         _iconPackColumns = columns;
         _iconPackGrid.Children.Clear();
         _iconPackGrid.ColumnDefinitions.Clear();
@@ -216,17 +216,15 @@ public sealed partial class MainWindow
         return card;
     }
 
-    private static Border IconPackThumbnail(string? file)
+    private static Border IconPackThumbnail(string file)
     {
+        // The icons are drawn on their own on the bar, in the start menu and in Launchpad: no backing tile.
         var tile = new Border
         {
             Width = 48,
             Height = 48,
-            CornerRadius = new CornerRadius(12),
-            Background = Tokens.Brush("FillBrush"),
             VerticalAlignment = VerticalAlignment.Center,
         };
-        if (file is null) return tile;
         try
         {
             tile.Child = new Image

@@ -86,9 +86,9 @@ internal static class IconPackCatalog
             if (appFiles.Count == 0 && slotFiles.Count == 0 && manifest is null) return null;
             appFiles.Sort(StringComparer.CurrentCultureIgnoreCase);
             slotFiles.Sort(StringComparer.CurrentCultureIgnoreCase);
-            // The card shows a few app pictures and, when the pack has one, a picture of a taskbar entry.
+            // App pictures first; a taskbar entry takes the card's last slot when it is full, else the entries fill it.
             var preview = appFiles.Take(PreviewCount).ToList();
-            if (slotFiles.Count > 0 && preview.Count >= PreviewCount)
+            if (slotFiles.Count > 0 && preview.Count == PreviewCount)
                 preview[^1] = slotFiles[0];
             else
                 preview.AddRange(slotFiles.Take(PreviewCount - preview.Count));
